@@ -70,7 +70,10 @@ async function goto(path, signedOut = false) {
     if (out) ["care_access_token", "care_refresh_token", "care_patient_token"].forEach((k) => localStorage.removeItem(k));
   }, signedOut);
   await page.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(2000);
+  // Back-to-back demos against a dev server can outrun it; wait for the page to
+  // go quiet rather than starting the next demo on a half-rendered screen.
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(2500);
 }
 
 // Index the signed-out surface on the way past, before there is a session.

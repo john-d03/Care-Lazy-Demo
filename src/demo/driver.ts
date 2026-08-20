@@ -285,8 +285,12 @@ function labelIndex(scenario: Scenario, label: string): number {
   return i;
 }
 
-/** Poll briefly so a fork isn't decided before the page has painted. */
-async function presentSoon(target: Target, timeout = 1600): Promise<boolean> {
+/**
+ * Poll so a fork isn't decided before the page has painted. Long enough that a
+ * popover still animating in doesn't read as absent; the cost is only paid on
+ * the branch that isn't taken.
+ */
+async function presentSoon(target: Target, timeout = 3000): Promise<boolean> {
   const started = Date.now();
   for (;;) {
     if (resolve(target)) return true;
@@ -359,6 +363,13 @@ export async function next() {
     lastStepFailed = false;
     await settleAt(st.index + 1, st, scenario);
   } catch (err) {
+    // An optional step is allowed to come up empty — walk on as if it ran.
+    if (step.optional) {
+      console.info(`[care_lazydemo_fe] optional step ${st.index + 1} skipped: ${err}`);
+      lastStepFailed = false;
+      await settleAt(st.index + 1, st, scenario);
+      return;
+    }
     // A failed left-nav step is recoverable: load the screen directly and skip
     // the rest of the nav walk. Only the nav phase gets this fallback.
     const navLen = scenario.navLen ?? 0;

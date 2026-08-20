@@ -118,7 +118,9 @@ uh, finds a way.
 ### Steps
 
 One action per step: `goto` `click` `type` `fill` `select` `check` `uncheck`
-`hover` `press` `waitFor` `scroll`, plus optional `wait` (ms).
+`hover` `press` `waitFor` `scroll`, plus optional `wait` (ms). Add
+`optional: true` to a step that should be stepped over — not fail the run —
+when its target isn't there.
 
 Targets accept `role`+`name`, `label`, `placeholder`, `text`, `testid` or
 `css`; `css` may be narrowed with `name`. Matching is case-insensitive

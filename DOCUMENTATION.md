@@ -225,6 +225,12 @@ Each step has exactly one action key, plus optional pacing (`wait`):
 | `ensureSidebar` | put the left nav in `"expanded"`/`"collapsed"` (idempotent) |
 | `ensureNavGroup` | open a collapsible nav group by name (idempotent) |
 
+Any step may also carry `optional: true` — it is looked for briefly and stepped
+over, rather than failing the run, when it isn't on screen. For UI that depends
+on the signed-in user's permissions, on the seed data, or on a prompt CARE only
+sometimes asks for (patient verification, a dashboard tab with nothing in it).
+Use `branch` instead when a whole block should be skipped, not one step.
+
 ### Target vocabulary (`resolve.ts`)
 
 A target is either a bare string (treated as `{ text }`) or an object:

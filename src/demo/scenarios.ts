@@ -34,9 +34,10 @@ export const SCENARIOS: Scenario[] = [
     at: "/",
     default: true,
     steps: [
-      // --- the three dashboard sections ---
-      { click: { role: "tab", name: "Responsibilities" }, wait: 1200 },
-      { click: { role: "tab", name: "Governance" }, wait: 1200 },
+      // --- the dashboard sections. CARE only renders a tab when it has
+      //     something in it, so which ones exist depends on the signed-in user.
+      { click: { role: "tab", name: "Responsibilities" }, wait: 1200, optional: true },
+      { click: { role: "tab", name: "Governance" }, wait: 1200, optional: true },
 
       // --- the header three-dot menu (quick glance) ---
       { click: { css: 'button[aria-haspopup="menu"]' }, wait: 500 },
@@ -44,11 +45,11 @@ export const SCENARIOS: Scenario[] = [
       { hover: { role: "menuitem", name: "Sign out" }, wait: 0 },
       { press: "Escape" },
 
-      // --- admin dashboard (hover only) ---
-      { hover: { role: "link", name: "Admin Dashboard" } },
+      // --- admin dashboard (hover only), which only superusers are offered ---
+      { hover: { role: "link", name: "Admin Dashboard" }, optional: true },
 
       // --- back to Facilities ---
-      { click: { role: "tab", name: "Facilities" }, wait: 1200 },
+      { click: { role: "tab", name: "Facilities" }, wait: 1200, optional: true },
     ],
   },
 
@@ -154,18 +155,19 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "option", name: "Ward" }, wait: 600 },
       { type: { placeholder: "Description", text: "General ward" } },
       { click: { role: "button", name: "Create" }, wait: 2800 },
-      { waitFor: { text: "Ward {{locSuffix}}", timeout: 15000 } },
 
-      // --- a room inside the ward ---
+      // --- a room inside the ward. The list is paged and a new location can
+      //     land past the end of it, so the ward is searched for by name.
+      { type: { placeholder: "Search by name", text: "Ward {{locSuffix}}" }, wait: 3000 },
       { click: { text: "Ward {{locSuffix}}" }, wait: 2400 },
       { click: { role: "button", name: "Add Location" }, wait: 1600 },
       { type: { css: 'input[name="name"]', text: "Room {{locSuffix}}" } },
       { click: { label: "Location Form" }, wait: 1400 },
       { click: { role: "option", name: "Room" }, wait: 600 },
       { click: { role: "button", name: "Create" }, wait: 2800 },
-      { waitFor: { text: "Room {{locSuffix}}", timeout: 15000 } },
 
       // --- 10 beds inside the room ---
+      { type: { placeholder: "Search by name", text: "Room {{locSuffix}}" }, wait: 3000, optional: true },
       { click: { text: "Room {{locSuffix}}" }, wait: 2400 },
       { click: { role: "button", name: "Add Location" }, wait: 1600 },
       { click: { label: "Location Form" }, wait: 1400 },
@@ -175,7 +177,8 @@ export const SCENARIOS: Scenario[] = [
       { click: { label: "Number of beds" }, wait: 700 },
       { click: { role: "option", name: "10 Beds" }, wait: 500 },
       { click: { role: "button", name: "Create" }, wait: 3500 },
-      { waitFor: { text: "Bed {{locSuffix}} 1", timeout: 15000 } },
+      { type: { placeholder: "Search by name", text: "Bed {{locSuffix}}" }, wait: 3000, optional: true },
+      { waitFor: { text: "Bed {{locSuffix}}", timeout: 15000 } },
     ],
   },
 
@@ -237,15 +240,20 @@ export const SCENARIOS: Scenario[] = [
       { click: { css: '[data-sidebar="sidebar"] a[href$="/patients"]' }, wait: 1800 },
       { type: { css: 'input[type="tel"]', text: "9000000001" }, wait: 2600 },
       { click: { css: "tbody tr" }, wait: 1800 },
-      { type: { placeholder: "Year of Birth", text: "1990" } },
-      { click: { role: "button", name: "Verify" }, wait: 3500 },
+      // Verification is only asked for when the patient isn't already reachable
+      // from this facility, so both steps step aside when the screen doesn't show.
+      { type: { placeholder: "Year of Birth", text: "1990" }, optional: true },
+      { click: { role: "button", name: "Verify" }, wait: 3500, optional: true },
 
       // --- the patient home screen ---
-      { click: { text: "Demo Patient" }, wait: 1200 },
-      { click: { text: "Demo Patient" }, wait: 800 },
-      { hover: { role: "button", name: "Create Encounter" } },
+      // The name is whatever the facility seeded, so the hover card is opened by
+      // its trigger — the only popover on the screen — rather than by patient name.
+      { click: { css: 'button[aria-haspopup="dialog"]' }, wait: 1200 },
+      { press: "Escape", wait: 800 },
+      { hover: { role: "button", name: "Create Encounter" }, optional: true },
       { hover: { role: "button", name: "Schedule Appointment" } },
-      { hover: { role: "button", name: "Accounts" } },
+      // Accounts is a link through to billing, not a button.
+      { hover: { role: "link", name: "Accounts" } },
       { click: { role: "button", name: "Encounters" }, wait: 1200 },
       { click: { role: "button", name: "Appointments" }, wait: 1200 },
       { click: { role: "button", name: "Upcoming" }, wait: 1000 },
@@ -253,21 +261,17 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "button", name: "Cancelled" }, wait: 1000 },
       { click: { role: "button", name: "Encounters" }, wait: 1200 },
 
-      // --- tags, last: pick VIP if the facility already has it, else make it first ---
-      { click: { role: "button", name: "Add Tags" }, wait: 1800 }, // open the tag picker
-      { branch: { whenFound: { css: '[role="menu"] span', name: "VIP", exact: true }, else: "make-tag" } },
-      { click: { css: '[role="menu"] span', name: "VIP", exact: true }, wait: 1400 }, // already there — assign it
+      // --- tags, last. The trigger reads "Add Tags" until the patient has one
+      //     and "Manage Tags" after, so it is matched on the word they share.
+      { click: { role: "button", name: "Tags" }, wait: 1800 },
+      { branch: { whenFound: { css: '[role="menu"] span', name: "VIP", exact: true }, else: "any-tag" } },
+      { click: { css: '[role="menu"] span', name: "VIP", exact: true }, wait: 1400 },
       { jump: "done" },
 
-      // make-tag: no VIP yet, so create it in settings, then come back and assign it
-      { label: "make-tag", goto: "/facility/{{facilityId}}/settings/tag_config" },
-      { click: { role: "button", name: "Add tag config" }, wait: 1200 },
-      { type: { placeholder: "display name", text: "VIP" }, wait: 500 },
-      { click: { role: "button", name: "Create tag config" }, wait: 2600 },
-      { waitFor: { text: "VIP", timeout: 15000 } },
-      { back: true }, // browser back to the patient home, params intact
-      { click: { role: "button", name: "Add Tags" }, wait: 1800 }, // the tag exists now
-      { click: { css: '[role="menu"] span', name: "VIP", exact: true }, wait: 1400 },
+      // No VIP on this facility — assign whichever tag it does have. Rows in the
+      // picker are checkboxes, so this ticks the first one on offer.
+      { label: "any-tag" },
+      { click: { css: '[role="menu"] [role="checkbox"]', nth: 0 }, wait: 1400, optional: true },
 
       { label: "done" },
     ],
@@ -287,8 +291,9 @@ export const SCENARIOS: Scenario[] = [
       { click: { css: '[data-sidebar="sidebar"] a[href$="/patients"]' }, wait: 1800 },
       { type: { css: 'input[type="tel"]', text: "9000000001" }, wait: 2600 },
       { click: { css: "tbody tr" }, wait: 1800 },
-      { type: { placeholder: "Year of Birth", text: "1990" } },
-      { click: { role: "button", name: "Verify" }, wait: 3500 },
+      // Only asked for when the patient isn't already reachable from here.
+      { type: { placeholder: "Year of Birth", text: "1990" }, optional: true },
+      { click: { role: "button", name: "Verify" }, wait: 3500, optional: true },
 
       // --- start the encounter ---
       { click: { role: "button", name: "Create Encounter" }, wait: 2400 },
@@ -313,6 +318,9 @@ export const SCENARIOS: Scenario[] = [
 
       // --- fill the consultation form ---
       { click: { role: "button", name: "Forms" }, wait: 2400 },
+      // The questionnaire has to be attached to the facility for this half to
+      // run at all; without it the demo ends on the encounter it just opened.
+      { branch: { whenFound: { text: "OP Consultation Form" }, else: "no-form" } },
       { click: { text: "OP Consultation Form" }, wait: 4000 },
       // Questionnaire fields carry no name/placeholder, so target them by position
       // and fill them before the diagnosis search adds another text input.
@@ -326,6 +334,12 @@ export const SCENARIOS: Scenario[] = [
       { click: { css: 'label[for="false"]' }, wait: 800 },
       { scroll: "bottom" },
       { click: { role: "button", name: "Submit" }, wait: 5000 },
+      { jump: "end" },
+
+      { label: "no-form" },
+      { press: "Escape", wait: 800 },
+
+      { label: "end" },
     ],
   },
 
@@ -355,16 +369,23 @@ export const SCENARIOS: Scenario[] = [
       // --- Open the Pharmacy location ---
       { click: { css: 'a[href*="/locations/"]', name: "Pharmacy" }, wait: 2500 },
 
-      // --- Into its prescription queue ---
+      // The location link lands on the queue itself in current CARE; older
+      // builds stop at the location's card, one click short of it.
+      { branch: { whenFound: { role: "tab", name: "Completed" }, else: "open-queue" } },
+      { jump: "queue" },
+      { label: "open-queue" },
       { hover: { role: "button", name: "View Prescriptions" }, wait: 600 },
       { click: { role: "button", name: "View Prescriptions" }, wait: 1600 },
 
       // --- Glance at the queue filters ---
+      { label: "queue" },
       { hover: { role: "button", name: "Active" }, wait: 500 },
       { hover: { role: "button", name: "Completed" }, wait: 500 },
       { hover: { role: "button", name: "Cancelled" }, wait: 500 },
 
-      // --- Open the first prescription ---
+      // --- Open the first prescription. Nothing to dispense on a facility with
+      //     an empty queue, so the demo bows out there rather than flailing.
+      { branch: { whenFound: { role: "button", name: "See Prescription" }, else: "end" } },
       { click: { role: "button", name: "See Prescription", nth: 0 }, wait: 2000 },
 
       // --- Review the medication, then bill it ---
@@ -385,6 +406,8 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "button", name: "Update Location" }, wait: 1200 },
       { click: { role: "option", name: "Reception" }, wait: 1000 },
       { click: { role: "button", name: "Record Payment" }, wait: 2800 },
+
+      { label: "end" },
     ],
   },
 
@@ -430,8 +453,10 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "tab", name: "Completed" }, wait: 1400 },
       { click: { role: "tab", name: "Active" }, wait: 1600 },
 
-      // --- Narrow to one patient, then open their request ---
+      // --- Narrow to one patient, then open their request. A facility with no
+      //     lab requests has nothing to filter by, and nothing to work on.
       { click: { role: "button", name: "Filter by Identifier" }, wait: 1200 },
+      { branch: { whenFound: { role: "option" }, else: "end" } },
       { click: { role: "option", nth: 0 }, wait: 1600 },
       { click: { role: "button", name: "See Details" }, wait: 2600 },
 
@@ -518,6 +543,8 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "button", name: "Mark as Complete" }, wait: 1200 },
       { type: { placeholder: "Enter note", text: "Lab work completed successfully." } },
       { click: { role: "button", name: "Save & Complete" }, wait: 3000 },
+
+      { label: "end" },
     ],
   },
 
@@ -549,10 +576,12 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "button", name: "Create Invoice" }, wait: 2000 },
 
       // --- Confirm pending items if present, then submit ---
-      { click: { role: "button", name: "Confirm" }, wait: 600 },
+      { click: { role: "button", name: "Confirm" }, wait: 600, optional: true },
       { click: { role: "button", name: "Create Invoice" }, wait: 3500 },
 
-      // --- Issue Invoice ---
+      // --- Issue Invoice. Every charge item on the account may already be
+      //     invoiced, in which case there is no new invoice to carry on with.
+      { branch: { whenFound: { role: "button", name: "Issue Invoice" }, else: "end" } },
       { click: { role: "button", name: "Issue Invoice" }, wait: 2400 },
 
       // --- Record payment (first time) ---
@@ -570,6 +599,8 @@ export const SCENARIOS: Scenario[] = [
       // --- Mark as balanced → Confirm dialog ---
       { click: { role: "button", name: "Mark as balanced" }, wait: 1400 },
       { click: { role: "button", name: "Confirm" }, wait: 2800 },
+
+      { label: "end" },
     ],
   },
 
@@ -611,9 +642,16 @@ export const SCENARIOS: Scenario[] = [
       { click: { role: "button", name: "Select gender" }, wait: 900 },
       { click: { role: "option", name: "Female" }, wait: 800 },
 
-      // --- what makes them a doctor ---
+      // --- what makes them a doctor. The list is the instance's role
+      //     organizations; not every seed has one called "Doctor".
       { click: { role: "button", name: "Select organization" }, wait: 900 },
+      { branch: { whenFound: { role: "option", name: "Doctor" }, else: "any-role" } },
       { click: { role: "option", name: "Doctor" }, wait: 900 },
+      { jump: "designation" },
+      { label: "any-role" },
+      { click: { role: "option", nth: 0 }, wait: 900 },
+
+      { label: "designation" },
       { click: { role: "button", name: "Select designation" }, wait: 900 },
       { click: { role: "option", name: "Member" }, wait: 900 },
 

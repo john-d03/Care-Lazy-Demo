@@ -56,6 +56,13 @@ export type Step = {
   ensureNavGroup?: string;
   /** Extra milliseconds to linger once the action is done. */
   wait?: number;
+  /**
+   * Step over instead of failing when the target never shows. For UI that is
+   * there or not depending on the user's permissions, the seed data or a
+   * screen CARE only sometimes asks for — a patient verification prompt, a
+   * dashboard tab with nothing in it.
+   */
+  optional?: boolean;
 };
 
 export type Scenario = {

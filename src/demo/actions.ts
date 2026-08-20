@@ -45,6 +45,8 @@ function realClick(el: HTMLElement) {
  * Wait briefly for a target instead of failing on the first look — dialogs
  * animate in, lists refetch, and a live demo shouldn't trip over that.
  */
+const OPTIONAL_MS = 1500;
+
 async function need(target: Target, timeout = 6000): Promise<HTMLElement> {
   const started = Date.now();
   for (;;) {
@@ -90,6 +92,9 @@ async function doWaitFor(w: WaitFor) {
 }
 
 export async function execute(step: Step): Promise<void> {
+  // An optional step gets one quick look rather than the full retry budget.
+  const findMs = step.optional ? OPTIONAL_MS : undefined;
+
   // The nav walk needs labels, and a collapsed sidebar shows only icons.
   if (step.ensureSidebar !== undefined) {
     const want = step.ensureSidebar === "expanded";
@@ -141,7 +146,7 @@ export async function execute(step: Step): Promise<void> {
   }
 
   if (step.click !== undefined) {
-    const el = await need(step.click);
+    const el = await need(step.click, findMs);
     await focus(el);
     realClick(el);
     await sleep(SETTLE_MS);
@@ -150,7 +155,7 @@ export async function execute(step: Step): Promise<void> {
 
   if (step.type !== undefined || step.fill !== undefined) {
     const spec = (step.type ?? step.fill)!;
-    const el = (await need(spec)) as HTMLInputElement;
+    const el = (await need(spec, findMs)) as HTMLInputElement;
     const text = await expand(spec.text);
     await focus(el);
     el.focus();
@@ -169,7 +174,7 @@ export async function execute(step: Step): Promise<void> {
   }
 
   if (step.select !== undefined) {
-    const el = (await need(step.select)) as HTMLSelectElement;
+    const el = (await need(step.select, findMs)) as HTMLSelectElement;
     await focus(el);
     el.value = step.select.option;
     el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -179,7 +184,7 @@ export async function execute(step: Step): Promise<void> {
 
   if (step.check !== undefined || step.uncheck !== undefined) {
     const want = step.check !== undefined;
-    const el = (await need((want ? step.check : step.uncheck)!)) as HTMLInputElement;
+    const el = (await need((want ? step.check : step.uncheck)!, findMs)) as HTMLInputElement;
     await focus(el);
     const isOn = el.checked || el.getAttribute("aria-checked") === "true";
     if (isOn !== want) realClick(el);
@@ -188,7 +193,7 @@ export async function execute(step: Step): Promise<void> {
   }
 
   if (step.hover !== undefined) {
-    const el = await need(step.hover);
+    const el = await need(step.hover, findMs);
     await focus(el);
     for (const type of ["pointerover", "mouseover", "mouseenter"]) {
       el.dispatchEvent(new MouseEvent(type, { bubbles: true }));
@@ -201,7 +206,7 @@ export async function execute(step: Step): Promise<void> {
     const key = typeof step.press === "string" ? step.press : step.press.key;
     let el = (document.activeElement as HTMLElement | null) ?? document.body;
     if (typeof step.press !== "string") {
-      el = await need(step.press);
+      el = await need(step.press, findMs);
       await focus(el);
       el.focus();
     }
@@ -221,7 +226,7 @@ export async function execute(step: Step): Promise<void> {
   if (step.scroll !== undefined) {
     if (step.scroll === "top") window.scrollTo({ top: 0, behavior: "smooth" });
     else if (step.scroll === "bottom") window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-    else (await need(step.scroll)).scrollIntoView({ block: "center", behavior: "smooth" });
+    else (await need(step.scroll, findMs)).scrollIntoView({ block: "center", behavior: "smooth" });
     await sleep(SETTLE_MS);
     return;
   }
