@@ -1,0 +1,25 @@
+{
+  "name": "care_lazydemo_fe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --strictPort",
+    "build:watch": "node scripts/watch-build.mjs",
+    "dev": "node scripts/watch-build.mjs",
+    "runall": "node runall.mjs"
+  },
+  "dependencies": {
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6"
+  },
+  "devDependencies": {
+    "@originjs/vite-plugin-federation": "^1.4.1",
+    "@playwright/test": "^1.49.0",
+    "@types/react": "^19.2.6",
+    "@vitejs/plugin-react": "^5.1.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.14"
+  }
+}
